@@ -19,15 +19,46 @@ case "$ARCH" in
 esac
 
 DEST="$ROOT/.runtime/node"
-TARBALL="node-${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"
-URL="https://nodejs.org/dist/${NODE_VERSION}/${TARBALL}"
-
 mkdir -p "$DEST"
+
+# Node публикует и .tar.gz, и .tar.xz. В минимальных образах (в том числе на
+# Uppcoder) часто нет xz, поэтому сначала пробуем .tar.gz — его распаковывает
+# обычный tar, без внешних утилит.
+download_and_extract() {
+  local ext="$1"
+  local tarball="node-${NODE_VERSION}-linux-${NODE_ARCH}.${ext}"
+  local url="https://nodejs.org/dist/${NODE_VERSION}/${tarball}"
+
+  echo "Скачиваю Node ${NODE_VERSION} (${NODE_ARCH}, ${ext})..."
+  if ! curl -fsSL "$url" -o "$DEST/$tarball"; then
+    echo "Не удалось скачать $tarball — пробуем следующий вариант."
+    rm -f "$DEST/$tarball"
+    return 1
+  fi
+
+  local ok=0
+  if [ "$ext" = "tar.gz" ]; then
+    tar -xzf "$DEST/$tarball" -C "$DEST" --strip-components=1 && ok=1
+  else
+    tar -xJf "$DEST/$tarball" -C "$DEST" --strip-components=1 && ok=1
+  fi
+  rm -f "$DEST/$tarball"
+  return $((1 - ok))
+}
+
 if [ ! -x "$DEST/bin/node" ]; then
-  echo "Скачиваю Node ${NODE_VERSION} (${NODE_ARCH})..."
-  curl -fsSL "$URL" -o "$DEST/$TARBALL"
-  tar -xJf "$DEST/$TARBALL" -C "$DEST" --strip-components=1
-  rm -f "$DEST/$TARBALL"
+  download_and_extract tar.gz || {
+    if command -v xz >/dev/null 2>&1; then
+      download_and_extract tar.xz || true
+    else
+      echo "xz нет в системе — вариант .tar.xz недоступен."
+    fi
+  }
+fi
+
+if [ ! -x "$DEST/bin/node" ]; then
+  echo "Node поставить не удалось: нет сети, curl или tar. Поставь node/npm в стек." >&2
+  exit 1
 fi
 
 export PATH="$DEST/bin:$PATH"

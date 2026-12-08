@@ -28,7 +28,10 @@ source deploy/uppcoder/bootstrap_node.sh
   npm ci --omit=dev
 )
 
-python deploy/uppcoder/render_config.py
+# config.py нужен только на старте. На этапе установки токенов может ещё не быть,
+# поэтому неудача здесь не должна валить всю установку.
+python deploy/uppcoder/render_config.py \
+  || echo "config.py пока не собран (нет токенов) — соберётся при старте приложения."
 mkdir -p logs/bots
 
 echo "Готово. Запуск: bash deploy/uppcoder/start.sh"
