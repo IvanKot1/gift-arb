@@ -1,0 +1,22 @@
+# секреты — НИКОГДА не коммитить
+.env
+sniper/session.txt
+arbitrage/session.txt
+arbitrage/config.py
+# шаблон MRKT после настройки может содержать токен в заголовках
+sniper/markets/mrkt.json
+
+# состояние и логи
+sniper/state.json
+sniper/data/
+sniper/logs/
+logs/
+*.log
+*.db
+
+# зависимости
+sniper/node_modules/
+__pycache__/
+*.pyc
+.venv/
+.runtime/
