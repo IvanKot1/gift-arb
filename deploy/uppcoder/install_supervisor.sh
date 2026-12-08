@@ -26,6 +26,12 @@ if [ ! -f "$ROOT/.env" ]; then
   exit 1
 fi
 
+if grep -qE 'YOUR_[A-Z_]+' "$ROOT/.env"; then
+  echo "В $ROOT/.env остались заглушки YOUR_... — заполни токены перед запуском." >&2
+  grep -nE 'YOUR_[A-Z_]+' "$ROOT/.env" | sed 's/=.*/= <не заполнено>/' >&2
+  exit 1
+fi
+
 if grep -q '^\[program:giftarb\]' "$CONF"; then
   echo "Программа giftarb уже прописана в $CONF — обновляю только перезапуском."
 else
