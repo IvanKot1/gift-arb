@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2563eb" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Gift Arb" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icon.svg" />
+<title>Gift Arb — панель снайпера</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --line: #e3e6eb;
+    --text: #14181f;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --green: #15803d;
+    --green-bg: #e8f5ec;
+    --amber: #a16207;
+    --amber-bg: #fdf3dd;
+    --red: #b91c1c;
+    --red-bg: #fdeaea;
+    --gray-bg: #f1f2f5;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218;
+      --card: #171b23;
+      --line: #262c38;
+      --text: #e8eaee;
+      --muted: #98a2b3;
+      --accent: #60a5fa;
+      --green: #4ade80; --green-bg: #14301f;
+      --amber: #fbbf24; --amber-bg: #33260b;
+      --red: #f87171; --red-bg: #3a1618;
+      --gray-bg: #1e2430;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 14px 0 18px;
+  }
+  .logo { font-weight: 600; font-size: 16px; letter-spacing: -0.2px; }
+  .logo span { color: var(--muted); font-weight: 400; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
+  .spacer { flex: 1; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+    background: var(--gray-bg); color: var(--muted);
+  }
+  .badge.dry { background: var(--amber-bg); color: var(--amber); }
+  .badge.live-mode { background: var(--red-bg); color: var(--red); }
+  .badge.paused { background: var(--red-bg); color: var(--red); }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); padding: 7px 14px;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .grid { display: grid; gap: 14px; }
+  .kpis { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .cols { grid-template-columns: 1.55fr 1fr; align-items: start; }
+  @media (max-width: 980px) { .cols { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--muted);
+    text-transform: none; letter-spacing: 0;
+  }
+  .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .bar { height: 8px; background: var(--gray-bg); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s; }
+  .bar.warn > i { background: var(--amber); }
+  .bar.crit > i { background: var(--red); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row + .row { margin-top: 9px; }
+  .small { font-size: 12px; color: var(--muted); }
+  .reason { font-size: 12px; color: var(--red); margin-top: 4px; word-break: break-word; }
+  .bot-log.gone summary { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 11px; font-weight: 500; color: var(--muted);
+    padding: 0 8px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .pill.bought { background: var(--green-bg); color: var(--green); }
+  .pill.dry_run { background: var(--amber-bg); color: var(--amber); }
+  .pill.rejected { background: var(--gray-bg); color: var(--muted); }
+  .pill.failed { background: var(--red-bg); color: var(--red); }
+  .logbox { max-height: 430px; overflow: auto; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin-top: 6px; }
+  .chart .col { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; min-height: 2px; opacity: .85; }
+  .chart .col.empty { background: var(--gray-bg); opacity: 1; }
+  .chart-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .tag { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--gray-bg); color: var(--muted); }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; }
+  .kv b { font-weight: 500; }
+  .empty-state { color: var(--muted); font-size: 13px; padding: 18px 0; text-align: center; }
+  /* login */
+  .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .login-card { width: 100%; max-width: 340px; }
+  .login-card input {
+    width: 100%; padding: 10px 12px; margin: 10px 0 12px; font: inherit;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text);
+  }
+  .err { color: var(--red); font-size: 12px; min-height: 18px; }
+  .hidden { display: none !important; }
+  .strip {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: var(--red-bg); color: var(--red); border: 1px solid var(--red);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; font-size: 13px;
+  }
+  .strip .spacer { flex: 1; }
+  .strip.warn { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); }
+  /* боты */
+  .bot { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .bot:last-of-type { border-bottom: 0; }
+  .bot .dot { flex: none; }
+  .bot .grow { flex: 1; min-width: 150px; }
+  .bot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bot-actions button { padding: 8px 12px; min-height: 36px; }
+  .bot-log summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .bot-log pre {
+    margin: 6px 0 0; padding: 10px; background: var(--gray-bg); border-radius: 8px;
+    font-family: var(--mono); font-size: 11px; line-height: 1.5; max-height: 190px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  /* телефон */
+  @media (max-width: 640px) {
+    .wrap { padding: 12px 12px 40px; }
+    .card { padding: 14px; }
+    .kpi-value { font-size: 22px; }
+    .bot { align-items: flex-start; flex-wrap: wrap; }
+    .bot-actions { width: 100%; }
+    .bot-actions button { flex: 1; min-height: 44px; }
+    header { gap: 8px; }
+    header button { min-height: 40px; }
+    th, td { font-size: 12px; padding-top: 7px; padding-bottom: 7px; }
+    .hide-sm { display: none; }
+    .logbox { -webkit-overflow-scrolling: touch; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН ВХОДА -->
+<div id="login" class="login-wrap hidden">
+  <div class="card login-card">
+    <div class="logo">Gift Arb <span>· панель снайпера</span></div>
+    <p class="small" style="margin:10px 0 0">Введи пароль из <span class="mono">DASHBOARD_PASSWORD</span> в файле <span class="mono">.env</span>.</p>
+    <input id="pwd" type="password" placeholder="пароль" autocomplete="current-password" />
+    <div class="err" id="loginErr"></div>
+    <button class="primary" id="loginBtn" style="width:100%">Войти</button>
+    <p class="small" style="margin:12px 0 0">С компьютера — <span class="mono">127.0.0.1:8787</span>. С телефона — адрес из Tailscale или туннеля, см. <span class="mono">REMOTE.md</span>.</p>
+  </div>
+</div>
+
+<!-- ОСНОВНОЙ ЭКРАН -->
+<div id="app" class="wrap hidden">
+  <header>
+    <span class="dot" id="liveDot"></span>
+    <div class="logo">Gift Arb <span>· панель снайпера</span></div>
+    <span class="badge" id="modeBadge">—</span>
+    <span class="badge hidden" id="pausedBadge">покупки на паузе</span>
+    <div class="spacer"></div>
+    <span class="small" id="updated">—</span>
+    <button id="pauseBtn">Пауза</button>
+    <button id="logoutBtn">Выйти</button>
+  </header>
+
+  <div class="strip warn hidden" id="tokenStrip">
+    <b>У Portals нет токена</b>
+    <span>Без <span class="mono">PORTALS_AUTH_TOKEN</span> в <span class="mono">.env</span> покупки не пройдут — снайпер вернёт <span class="mono">no_token</span>.</span>
+  </div>
+
+  <div class="strip hidden" id="pauseStrip">
+    <b>Покупки остановлены</b>
+    <span>Сигналы продолжают приходить, но снайпер их отклоняет с кодом PAUSED. Деньги не тратятся.</span>
+    <span class="spacer"></span>
+    <button class="primary" id="resumeBtn">Возобновить</button>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="row" style="margin-bottom:4px">
+      <h2 style="margin:0">Боты</h2>
+      <button id="startAllBtn" class="primary">Запустить всех</button>
+    </div>
+    <div id="bots"><div class="small">Загружаю…</div></div>
+  </div>
+
+  <div class="grid kpis" style="margin-bottom:14px">
+    <div class="card">
+      <h2>Потрачено сегодня</h2>
+      <div class="kpi-value" id="spend">0 TON</div>
+      <div class="kpi-sub" id="spendSub">из 0 TON</div>
+      <div class="bar" id="budgetBar"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <h2>Сделок сегодня</h2>
+      <div class="kpi-value" id="bought">0</div>
+      <div class="kpi-sub" id="boughtSub">покупок · 0 в dry-run</div>
+    </div>
+    <div class="card">
+      <h2>Отклонено</h2>
+      <div class="kpi-value" id="rejected">0</div>
+      <div class="kpi-sub" id="rejectedSub">предохранителями</div>
+    </div>
+    <div class="card">
+      <h2>Средний ROI сделок</h2>
+      <div class="kpi-value" id="roi">0%</div>
+      <div class="kpi-sub" id="roiSub">прогноз профита 0 TON</div>
+    </div>
+  </div>
+
+  <div class="grid cols">
+    <div class="grid">
+      <div class="card">
+        <h2>Журнал сигналов <span class="small" style="font-weight:400">— последние 80</span></h2>
+        <div class="logbox">
+          <table>
+            <thead>
+              <tr><th>Время</th><th>Лот</th><th class="hide-sm">Маркет</th><th>Цена</th><th>ROI</th><th>Итог</th><th class="hide-sm">Код / причина</th></tr>
+            </thead>
+            <tbody id="logBody">
+              <tr><td colspan="7" class="empty-state">Пока нет событий</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Сделки по часам</h2>
+        <div class="chart" id="chart"></div>
+        <div class="chart-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Площадки</h2>
+        <div id="markets"></div>
+      </div>
+
+      <div class="card">
+        <h2>Лимиты безопасности</h2>
+        <div id="limits"></div>
+      </div>
+
+      <div class="card">
+        <h2>Причины отказов</h2>
+        <div id="reasons"><div class="small">Отказов не было</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Состояние</h2>
+        <div id="status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { timer: null, paused: false, bots: [] };
+
+const REASON_RU = {
+  DUPLICATE: 'лот уже обрабатывался',
+  COOLDOWN: 'пауза между покупками',
+  DAILY_BUDGET: 'дневной бюджет исчерпан',
+  HOURLY_LIMIT: 'лимит покупок в час',
+  PRICE_TOO_HIGH: 'цена выше лимита',
+  VALIDATION: 'не прошёл валидацию',
+  PAUSED: 'покупки на паузе',
+  disabled: 'маркет отключён',
+  not_configured: 'маркет не настроен',
+  not_implemented: 'маркет не реализован',
+  no_token: 'нет токена маркета',
+  network_error: 'сеть / таймаут',
+};
+
+const OUTCOME_RU = { bought: 'куплено', dry_run: 'dry-run', rejected: 'отклонён', failed: 'ошибка' };
+
+function ton(v, digits = 2) {
+  const n = Number(v) || 0;
+  return n.toFixed(digits).replace(/\.00$/, '') + ' TON';
+}
+function timeStr(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  return d.toLocaleTimeString('ru-RU', { hour12: false });
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { credentials: 'same-origin', ...opts });
+  if (res.status === 401) { showLogin(); throw new Error('unauth'); }
+  return res.json();
+}
+
+function showLogin() {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  $('pwd').focus();
+}
+function showApp() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  if (!state.timer) {
+    refresh();
+    state.timer = setInterval(refresh, 2500);
+  }
+}
+
+async function login() {
+  const password = $('pwd').value;
+  $('loginErr').textContent = '';
+  const res = await fetch('/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) { $('pwd').value = ''; showApp(); }
+  else $('loginErr').textContent = data.retryAfter
+    ? `Слишком много попыток. Подожди ${data.retryAfter} c.`
+    : (data.error || 'Неверный пароль');
+}
+
+async function refresh() {
+  let data;
+  try { data = await api('/api/overview'); } catch { return; }
+
+  const { mode, totals, money, quality, reasons, byMarket, hours, guard, markets, limits, recent } = data;
+  state.bots = data.bots || [];
+  renderBots(state.bots);
+
+  $('liveDot').classList.add('live');
+  $('updated').textContent = 'обновлено ' + timeStr(Date.now());
+
+  // режим
+  const badge = $('modeBadge');
+  badge.textContent = mode.dryRun ? 'DRY-RUN · без денег' : 'РЕАЛЬНЫЕ ПОКУПКИ';
+  badge.className = 'badge ' + (mode.dryRun ? 'dry' : 'live-mode');
+  state.paused = mode.paused;
+  $('pausedBadge').classList.toggle('hidden', !mode.paused);
+  $('pauseStrip').classList.toggle('hidden', !mode.paused);
+  $('pauseBtn').textContent = mode.paused ? 'Продолжить' : 'Пауза';
+  $('pauseBtn').className = mode.paused ? 'primary' : 'danger';
+
+  // предупреждение о пустом токене Portals
+  const portalsReady = !!(markets.portals && markets.portals.configured);
+  $('tokenStrip').classList.toggle('hidden', portalsReady);
+
+  // KPI
+  const shown = mode.dryRun ? money.simulatedSpendTon : money.spendTon;
+  $('spend').textContent = ton(shown);
+  $('spendSub').textContent = mode.dryRun
+    ? `симуляция · реальный бюджет ${ton(money.budgetTon, 0)}`
+    : `из ${ton(money.budgetTon, 0)} · остаток ${ton(money.budgetLeft)}`;
+  const pct = money.budgetTon ? Math.min(100, (shown / money.budgetTon) * 100) : 0;
+  const bar = $('budgetBar');
+  bar.className = 'bar' + (pct >= 90 ? ' crit' : pct >= 60 ? ' warn' : '');
+  bar.firstElementChild.style.width = pct + '%';
+
+  $('bought').textContent = totals.bought + totals.dryRun;
+  $('boughtSub').textContent = `${totals.bought} реальных · ${totals.dryRun} в dry-run`;
+  $('rejected').textContent = totals.rejected + totals.failed;
+  $('rejectedSub').textContent = `отклонено · ${totals.signals} сигналов всего`;
+  $('roi').textContent = quality.avgRoi + '%';
+  $('roiSub').textContent = `прогноз профита ${ton(money.projectedProfitTon)}`;
+
+  // журнал
+  const body = $('logBody');
+  if (!recent.length) {
+    body.innerHTML = '<tr><td colspan="7" class="empty-state">Пока нет событий. Как только придёт сигнал — он появится здесь.</td></tr>';
+  } else {
+    body.innerHTML = recent.map((e) => `
+      <tr>
+        <td class="mono">${timeStr(e.ts)}</td>
+        <td>${esc(e.gift || '—')}<div class="small mono">${esc(e.nft_id.slice(0, 8))}</div></td>
+        <td><span class="tag hide-sm">${esc(e.market)}</span></td>
+        <td class="mono">${Number(e.price).toFixed(2)}</td>
+        <td class="mono">${Number(e.profit).toFixed(1)}%</td>
+        <td><span class="pill ${e.outcome}">${OUTCOME_RU[e.outcome] || e.outcome}</span></td>
+        <td class="small hide-sm">${esc(e.code ? (REASON_RU[e.code] || e.code) : (e.reason || '—'))}</td>
+      </tr>`).join('');
+  }
+
+  // график
+  const max = Math.max(1, ...hours);
+  $('chart').innerHTML = hours.map((v, h) => {
+    const hpx = Math.round((v / max) * 88);
+    return `<div class="col${v ? '' : ' empty'}" style="height:${v ? Math.max(4, hpx) : 3}px" title="${String(h).padStart(2, '0')}:00 — ${v} сделок"></div>`;
+  }).join('');
+
+  // площадки
+  $('markets').innerHTML = Object.entries(markets).map(([name, m]) => {
+    let label, cls;
+    if (m.enabled === undefined) {
+      // portals: нет шаблона, есть только токен
+      label = m.configured ? 'готов' : 'нет токена';
+      cls = m.configured ? 'bought' : 'failed';
+    } else if (m.enabled && m.configured) {
+      label = 'готов'; cls = 'bought';
+    } else if (m.enabled && !m.configured) {
+      label = 'включён, но не настроен'; cls = 'failed';
+    } else if (!m.enabled && m.configured) {
+      label = 'настроен, выключен'; cls = 'rejected';
+    } else {
+      label = 'выключен'; cls = 'rejected';
+    }
+    const stat = byMarket[name] || { signals: 0, bought: 0, rejected: 0 };
+    return `<div class="row">
+      <div><b>${esc(name)}</b> <span class="small">${stat.signals} сигналов · ${stat.bought} сделок</span></div>
+      <span class="pill ${cls}">${label}</span>
+    </div>`;
+  }).join('') || '<div class="small">Нет данных</div>';
+
+  // лимиты
+  const lim = [
+    ['Максимум за лот', ton(limits.maxPricePerTx, 0)],
+    ['Максимум за лот MRKT', ton(limits.mrktMaxPricePerTx ?? limits.maxPricePerTx, 0)],
+    ['Дневной бюджет', ton(limits.dailyBudgetTon, 0)],
+    ['Покупок в час', `не более ${limits.maxBuysPerHour} (сейчас ${guard.buysLastHour})`],
+    ['Пауза между покупками', `${limits.minSecondsBetweenBuys} c`],
+    ['Порог ROI', `${limits.minProfitPercent}%`],
+    ['Порог ROI MRKT', `${limits.mrktMinProfitPercent ?? limits.minProfitPercent}%`],
+    ['Мин. уверенность', limits.minConfidence],
+    ['Макс. риск', limits.maxRiskScore],
+    ['Повтор лота', `не чаще 1 раза в ${limits.dedupeTtlMinutes} мин`],
+  ];
+  $('limits').innerHTML = lim.map(([k, v]) => `<div class="kv"><span class="small">${k}</span><b>${esc(v)}</b></div>`).join('');
+
+  // причины отказов
+  const rs = Object.entries(reasons).sort((a, b) => b[1] - a[1]);
+  $('reasons').innerHTML = rs.length
+    ? rs.map(([code, n]) => `<div class="kv"><span class="small">${esc(REASON_RU[code] || code)}</span><b>${n}</b></div>`).join('')
+    : '<div class="small">Отказов не было</div>';
+
+  // состояние
+  $('status').innerHTML = `
+    <div class="kv"><span class="small">Аптайм</span><b>${Math.floor(mode.uptime / 3600)} ч ${Math.floor((mode.uptime % 3600) / 60)} мин</b></div>
+    <div class="kv"><span class="small">Лотов в памяти</span><b>${guard.trackedLots}</b></div>
+    <div class="kv"><span class="small">Среднее время сигнала</span><b>${quality.avgMs} мс</b></div>
+    <div class="kv"><span class="small">Успешных / всего</span><b>${totals.successRate}%</b></div>
+    <div class="kv"><span class="small">Последнее событие</span><b>${timeStr(data.lastTs)}</b></div>`;
+}
+
+function uptimeRu(sec) {
+  if (!sec) return '0 с';
+  if (sec < 60) return sec + ' с';
+  const m = Math.floor(sec / 60);
+  if (m < 60) return m + ' мин';
+  return Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин';
+}
+
+// Открытые логи не должны схлопываться при каждом обновлении раз в 2.5 с.
+const openLogs = new Set();
+
+function renderBots(bots) {
+  const box = $('bots');
+  box.querySelectorAll('details[data-bot]').forEach((d) => {
+    if (d.open) openLogs.add(d.dataset.bot);
+    else openLogs.delete(d.dataset.bot);
+  });
+
+  if (!bots.length) {
+    box.innerHTML = '<div class="small">Нет данных о ботах</div>';
+    return;
+  }
+
+  box.innerHTML = bots.map((b) => {
+    const status = b.running
+      ? `работает · ${uptimeRu(b.uptimeSec)} · pid ${b.pid}`
+      : b.exitCode != null
+        ? `остановлен · код выхода ${b.exitCode}`
+        : 'не запущен';
+
+    const actions = b.self
+      ? '<span class="small">управляется окном SNIPER-API</span>'
+      : `<div class="bot-actions">
+          <button data-bot="${esc(b.id)}" data-act="start" ${b.running ? 'disabled' : ''}>Запустить</button>
+          <button data-bot="${esc(b.id)}" data-act="restart" ${b.running ? '' : 'disabled'}>Перезапуск</button>
+          <button data-bot="${esc(b.id)}" data-act="stop" class="danger" ${b.running ? '' : 'disabled'}>Стоп</button>
+        </div>`;
+
+    const reason = !b.running && b.reason
+      ? `<div class="reason">Причина: ${esc(b.reason)}</div>`
+      : '';
+
+    const log = b.log && b.log.length
+      ? `<details class="bot-log${!b.running && b.reason ? ' gone' : ''}" data-bot="${esc(b.id)}" ${openLogs.has(b.id) || (!b.running && b.reason) ? 'open' : ''}>
+          <summary>лог · последние ${b.log.length} строк</summary>
+          <pre>${esc(b.log.join('\n'))}</pre>
+        </details>`
+      : '';
+
+    return `<div class="bot">
+      <span class="dot ${b.running ? 'live' : ''}"></span>
+      <div class="grow">
+        <b>${esc(b.title)}</b>
+        <div class="small">${esc(b.desc)}</div>
+        <div class="small">${status}</div>
+        ${reason}
+      </div>
+      ${actions}
+    </div>${log}`;
+  }).join('');
+}
+
+async function botAction(id, act, silent) {
+  const verb = act === 'start' ? 'Запустить' : act === 'stop' ? 'Остановить' : 'Перезапустить';
+  if (!silent && act !== 'start' && !confirm(`${verb} бота «${id}»?`)) return false;
+
+  const res = await fetch('/api/bots/action', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'x-csrf': '1' },
+    body: JSON.stringify({ id, action: act }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    alert(data.error || 'Не получилось: сервер не ответил');
+    return false;
+  }
+  if (data.bots) renderBots(data.bots);
+  return true;
+}
+
+async function startAll() {
+  const stopped = (state.bots || []).filter((b) => !b.self && !b.running);
+  if (!stopped.length) { alert('Все боты уже запущены'); return; }
+  for (const b of stopped) await botAction(b.id, 'start', true);
+  refresh();
+}
+
+async function togglePause(forceResume) {
+  const resume = forceResume === true || state.paused;
+  if (!resume && !confirm('Остановить покупки? Сигналы продолжат приходить, но снайпер будет их отклонять.')) return;
+  await api('/api/control', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-csrf': '1' },
+    body: JSON.stringify({ action: resume ? 'resume' : 'pause' }),
+  });
+  refresh();
+}
+
+$('loginBtn').onclick = login;
+$('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+$('pauseBtn').onclick = () => togglePause(false);
+$('resumeBtn').onclick = () => togglePause(true);
+$('startAllBtn').onclick = startAll;
+$('bots').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-bot]');
+  if (!btn || btn.disabled) return;
+  botAction(btn.dataset.bot, btn.dataset.act);
+});
+$('logoutBtn').onclick = async () => {
+  await fetch('/logout', { method: 'POST', credentials: 'same-origin' });
+  showLogin();
+};
+
+// старт: пробуем сразу загрузить данные, при 401 показываем вход
+api('/api/overview').then(showApp).catch(() => showLogin());
+</script>
+</body>
+</html>
