@@ -1,0 +1,9 @@
+# Скрипты для Linux/PaaS и Windows-батники: фиксируем переводы строк,
+# иначе CRLF из Windows ломает shebang и bash-скрипты в контейнере.
+*.sh   text eol=lf
+*.py   text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
