@@ -346,6 +346,47 @@ Google, GitHub или email. Тариф Spark: `https://portal.uppcoder.com/pric
 В нём нет `.env`, `arbitrage/config.py`, `node_modules`, `.venv`, логов, БД и
 `sniper/markets/mrkt.json`; `.env.template`, `start.sh` и `bootstrap_node.sh` есть.
 
+## Uppcoder: как устроен контейнер на самом деле (08.12.2026)
+
+Проверено в живом воркспейсе (`/home/uppcoder/app`, коммит `8a9c851`).
+
+**Порт и путь.** nginx в контейнере слушает 80 и проксирует:
+`/app/` → `127.0.0.1:8000/` (срезая префикс), `/streamlit/` → 8000,
+`/gradio/` → 7860. Переменная `PORT` **пустая**, поэтому приложение обязано
+слушать 8000: `SNIPER_PORT=8000`. Дефолтные 8787 снаружи недоступны.
+
+**`/health` — ловушка.** `location /health` в nginx отдаёт `return 200 'OK'`
+и до приложения не доходит. Проверять только `URL/app/health`. Прежний шаг
+«открой URL + /health» на Uppcoder нерабочий по определению.
+
+**Адрес панели.** `URL/app/dashboard` (внутри контейнера — `/dashboard`).
+`location /` отдаёт статичную заглушку платформы из `~/.config/html`.
+
+**Приложение не под supervisord.** В `~/.config/supervisord.conf` только
+инфраструктура: nginx, ttyd, filebrowser, sshd, прокси, openvscode,
+config_sync, skills_sync. Программы приложения там нет. Логи
+`~/log/framework-stdout.log` и `framework-stderr.log` (на них смотрят симлинки
+`app-output.log`, `app-server.log`) **не создавались** — значит фреймворк
+платформы не запускал приложение ни разу. «Deployment Complete» означает
+готовность воркспейса, а не работающее приложение.
+
+**Установка зависимостей.** Python-стек встаёт целиком, включая
+`rlottie-python` и `aportalsmp 1.3` (venv создаётся из pixi-python 3.15).
+Две правки, без которых `install.sh` падал:
+- `bootstrap_node.sh`: в образе нет `xz`, поэтому сначала тянется
+  `node-*.tar.gz` (обычный `tar -xzf`), `.tar.xz` — только резерв при наличии `xz`.
+- `install.sh`: `render_config.py` больше не валит установку — без токенов он
+  выходит с кодом 2, а `config.py` нужен только на старте.
+
+**Проверенная цепочка.** Панель, запущенная на 8000 с `SNIPER_HOST=127.0.0.1`,
+отвечает через nginx: `/app/health` → `{"ok":true,"dryRun":true,...}`,
+`/app/dashboard` → 200.
+
+**Ресурсы.** Spark: 2 GB диск — venv с scipy/pandas/scikit-learn + Node 22
+занимают большую часть, следить за `df -h`. 500 CPU-секунд/день ≈ 0.58% ядра
+непрерывно, для Node-панели и двух Python-радаров это впритык: на первом
+прогоне ставить `PORTALS_SCAN_INTERVAL_SECONDS=300`, `MRKT_POLL_SECONDS=180`.
+
 ## Правила для тебя как ассистента
 
 - Не выдумывай API маркетов: если эндпоинт не подтверждён — только захват через DevTools
