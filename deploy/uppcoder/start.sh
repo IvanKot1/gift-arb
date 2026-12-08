@@ -8,10 +8,15 @@ if [ -x "$ROOT/.runtime/node/bin/node" ]; then
   export PATH="$ROOT/.runtime/node/bin:$PATH"
 fi
 
-if [ ! -f .env ]; then
-  echo "Нет .env. Сначала: cp deploy/uppcoder/.env.template .env и заполни его."
-  exit 1
+if [ -f .env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+else
+  echo "Файла .env нет — использую переменные окружения Uppcoder."
 fi
+
 if [ ! -x .venv/bin/python ]; then
   echo "Нет .venv. Сначала: bash deploy/uppcoder/install.sh"
   exit 1
@@ -21,17 +26,12 @@ if [ ! -d sniper/node_modules ]; then
   exit 1
 fi
 
-set -a
-# shellcheck disable=SC1091
-source .env
-set +a
-
-: "${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN пуст в .env}"
-: "${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID пуст в .env}"
-: "${PORTALS_AUTH_TOKEN:?PORTALS_AUTH_TOKEN пуст в .env}"
-: "${MRKT_AUTH_TOKEN:?MRKT_AUTH_TOKEN пуст в .env}"
-: "${BRIDGE_SECRET:?BRIDGE_SECRET пуст в .env}"
-: "${DASHBOARD_PASSWORD:?DASHBOARD_PASSWORD пуст в .env}"
+: "${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN пуст в окружении}"
+: "${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID пуст в окружении}"
+: "${PORTALS_AUTH_TOKEN:?PORTALS_AUTH_TOKEN пуст в окружении}"
+: "${MRKT_AUTH_TOKEN:?MRKT_AUTH_TOKEN пуст в окружении}"
+: "${BRIDGE_SECRET:?BRIDGE_SECRET пуст в окружении}"
+: "${DASHBOARD_PASSWORD:?DASHBOARD_PASSWORD пуст в окружении}"
 
 export SNIPER_HOST="${SNIPER_HOST:-0.0.0.0}"
 export ALLOW_PUBLIC_BIND="${ALLOW_PUBLIC_BIND:-true}"

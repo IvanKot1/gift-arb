@@ -5,10 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 if [ ! -f .env ]; then
-  cp deploy/uppcoder/.env.template .env
-  chmod 600 .env
-  echo "Создан .env. Заполни секреты и снова запусти: bash deploy/uppcoder/install.sh"
-  exit 1
+  echo "Файла .env нет — использую переменные окружения Uppcoder."
 fi
 
 python3 -m venv .venv
