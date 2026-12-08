@@ -28,9 +28,9 @@ check_env() {
     echo "Нет $ROOT/.env. Скопируй: cp deploy/uppcoder/.env.template .env" >&2
     return 1
   fi
-  if grep -qE 'YOUR_[A-Z_]+' "$ROOT/.env"; then
-    echo "В .env остались заглушки YOUR_... — заполни токены." >&2
-    grep -nE 'YOUR_[A-Z_]+' "$ROOT/.env" | sed 's/=.*/= <не заполнено>/' >&2
+  if grep -qE 'YOUR_[A-Z_]+|LONG_RANDOM_[A-Z_]+' "$ROOT/.env"; then
+    echo "В .env остались заглушки — заполни токены." >&2
+    grep -nE 'YOUR_[A-Z_]+|LONG_RANDOM_[A-Z_]+' "$ROOT/.env" | sed 's/=.*/= <не заполнено>/' >&2
     return 1
   fi
   return 0
