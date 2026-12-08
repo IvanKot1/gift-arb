@@ -382,6 +382,15 @@ config_sync, skills_sync. Программы приложения там нет.
 отвечает через nginx: `/app/health` → `{"ok":true,"dryRun":true,...}`,
 `/app/dashboard` → 200.
 
+**Выбранный способ запуска — supervisord, не UI платформы.** `config-sync.sh`
+не трогает `supervisord.conf`, `supervisorctl` работает, поэтому приложение
+живёт под PID 1: `bash deploy/uppcoder/install_supervisor.sh` идемпотентно
+добавляет `[program:giftarb]` (автостарт, автоперезапуск, логи в
+`~/log/giftarb-*.log`) и делает `reread` + `update`. Токены берутся из `.env`
+в корне проекта, а не из переменных окружения платформы — так не важно, куда
+именно их inject'ит Uppcoder. После пересоздания контейнера конфиг может быть
+перезаписан: тогда скрипт запускается заново.
+
 **Ресурсы.** Spark: 2 GB диск — venv с scipy/pandas/scikit-learn + Node 22
 занимают большую часть, следить за `df -h`. 500 CPU-секунд/день ≈ 0.58% ядра
 непрерывно, для Node-панели и двух Python-радаров это впритык: на первом
